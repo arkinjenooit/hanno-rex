@@ -40,7 +40,7 @@ enum MuteTarget {
 /// How long after a live terminal last took typing (`Workspace::typed_into_terminal`) remote
 /// navigation is refused. Keys that never reach a terminal do not start it.
 pub(super) const TYPING: Duration = Duration::from_millis(1500);
-const REMOTE_OFF: &str = "Remote control is off for this host in Rex Rune. The person at that computer can turn it on in Settings → Remote Hosts. Nothing was done.";
+const REMOTE_OFF: &str = "Remote control is off for this host in hanno_rex. The person at that computer can turn it on in Settings → Remote Hosts. Nothing was done.";
 const MAX_URL_BYTES: usize = 8192;
 const HOST_URL_LIMIT: usize = 5;
 const HOST_URL_WINDOW: Duration = Duration::from_secs(30);
@@ -128,7 +128,7 @@ impl Workspace {
         if !model.connected || pending.received.elapsed() >= MAX_WAIT {
             return Err(Outcome::error(
                 "internal",
-                "Rex Rune did not act in time or the host disconnected; nothing was done.",
+                "hanno_rex did not act in time or the host disconnected; nothing was done.",
             ));
         }
         let arg_session = request.args["session_id"].as_str();
@@ -213,7 +213,7 @@ impl Workspace {
         let Some(spec) = actions::offered_specs().find(|spec| spec.name == request.action) else {
             return Err(Outcome::error(
                 "not_supported",
-                "This remote action is not supported by Rex Rune; nothing was done.",
+                "This remote action is not supported by hanno_rex; nothing was done.",
             ));
         };
         let remote = spec.remote();
@@ -231,7 +231,7 @@ impl Workspace {
         {
             return Err(Outcome::error(
                 "internal",
-                "Rex Rune did not act in time or the host disconnected; nothing was done.",
+                "hanno_rex did not act in time or the host disconnected; nothing was done.",
             ));
         }
         if !self.settings.hosts[host].remote_control {
@@ -316,7 +316,7 @@ impl Workspace {
         if !self.hosts[host].model.connected || pending.received.elapsed() >= MAX_WAIT {
             return Err(Outcome::error(
                 "internal",
-                "Rex Rune did not act in time or the host disconnected; nothing was done.",
+                "hanno_rex did not act in time or the host disconnected; nothing was done.",
             ));
         }
         if selecting {
@@ -594,7 +594,7 @@ impl Workspace {
                     mute.pending,
                     Outcome::error(
                         "internal",
-                        "Rex Rune did not load the session view in time; nothing was done.",
+                        "hanno_rex did not load the session view in time; nothing was done.",
                     ),
                 );
             } else {
@@ -681,7 +681,7 @@ impl Workspace {
         } else if now >= navigation.deadline {
             Some(Outcome::error(
                 "internal",
-                "Rex Rune did not finish navigation in five seconds.",
+                "hanno_rex did not finish navigation in five seconds.",
             ))
         } else if self
             .navigation

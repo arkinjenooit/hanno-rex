@@ -1201,7 +1201,9 @@ fn pane_card(
             {
                 let detail = availability
                     .and_then(availability_detail)
-                    .unwrap_or_else(|| "Rex Rune can't display this block's interface yet.".into());
+                    .unwrap_or_else(|| {
+                        "hanno_rex can't display this block's interface yet.".into()
+                    });
                 pane_message(
                     block,
                     "pane-unsupported",

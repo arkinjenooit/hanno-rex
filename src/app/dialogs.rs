@@ -310,7 +310,7 @@ fn form(s: &Workspace, form: &Form) -> El {
                         ),
                 )
                 .child(
-                    text("For hardware security keys that need a touch. When this host disconnects, Rex Rune connects again only when you press Retry.")
+                    text("For hardware security keys that need a touch. When this host disconnects, hanno_rex connects again only when you press Retry.")
                         .font(ui(12.))
                         .color(rgb(muted_on_popover()))
                         .wrap(),
@@ -587,7 +587,7 @@ pub fn dialog(s: &Workspace, viewport: [f32; 2]) -> Option<El> {
                 confirm_with(
                     &panel.title,
                     &format!(
-                        "Rex Rune stops connecting to {label} and forgets it. Its sessions and programs keep running on that server, and you can add it again later."
+                        "hanno_rex stops connecting to {label} and forgets it. Its sessions and programs keep running on that server, and you can add it again later."
                     ),
                     "Keep host",
                     "Remove host",

@@ -218,7 +218,7 @@ fn stop_confirmation_names_consequences_and_cancel_and_escape_restore_server() {
                 "Build machine",
                 "Every program running in its sessions ends.",
                 "Other clients are disconnected.",
-                "Rex Rune will not start it again; a service manager on that machine may.",
+                "hanno_rex will not start it again; a service manager on that machine may.",
             ] {
                 assert!(words.contains(word), "{words}");
             }

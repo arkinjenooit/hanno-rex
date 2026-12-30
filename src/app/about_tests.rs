@@ -47,7 +47,7 @@ fn about_names_the_active_server_once_it_answers_and_says_what_it_did_not_report
     ws.hosts[0].model.server_info.api_revisions = Some((10, 13));
     let mut rt = about(ws);
     assert_eq!(rt.state.settings_section, SettingsSection::About);
-    assert!(shows(&rt, "Rex Rune"));
+    assert!(shows(&rt, "hanno_rex"));
     assert!(shows(
         &rt,
         &format!("Version {}", env!("CARGO_PKG_VERSION"))
@@ -237,7 +237,7 @@ fn commands_open_about_and_copy_both_reports() {
         });
         rt.frame(1. / 60.);
         let labels: Vec<_> = rt.state.entries().into_iter().map(|e| e.label).collect();
-        for row in ["About Rex Rune", "Copy version info", "Copy debug info"] {
+        for row in ["About hanno_rex", "Copy version info", "Copy debug info"] {
             assert!(labels.iter().any(|l| l == row), "{row} is a Commands row");
         }
         for c in query.chars() {
@@ -295,7 +295,7 @@ fn every_page_prints_the_client_version_one_way() {
     rt.update(|s, tx| s.perform(Intent::About, tx));
     settle(&mut rt);
     assert!(shows(&rt, &format!("Version {version}")));
-    assert!(about::version_info(&rt.state).starts_with(&format!("Rex Rune {version}\n")));
+    assert!(about::version_info(&rt.state).starts_with(&format!("hanno_rex {version}\n")));
     std::fs::remove_file(&rt.state.settings_path).ok();
 }
 

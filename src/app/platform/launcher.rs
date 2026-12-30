@@ -538,10 +538,10 @@ mod tests {
         let data = folder.path();
         let applications = data.join("applications");
         let desktop = applications.join(format!("{APP_ID}.desktop"));
-        let shell = app_icon::svg(AppIcon::Shell);
+        let shell = app_icon::svg(AppIcon::Terminal);
         let emits = Cell::new(0);
         let notify = || emits.set(emits.get() + 1);
-        update(data, AppIcon::Shell, &[], &notify)?;
+        update(data, AppIcon::Terminal, &[], &notify)?;
         assert!(!applications.exists());
         assert_eq!(emits.get(), 0);
 
@@ -550,16 +550,16 @@ mod tests {
             "# Installed by desktop-file-install\n\n{ENTRY}\n[Desktop Action New]\nIcon={APP_ID}\n"
         );
         fs::write(&desktop, &original)?;
-        update(data, AppIcon::Shell, &[], &notify)?;
+        update(data, AppIcon::Terminal, &[], &notify)?;
         assert_eq!(
             fs::read_to_string(&desktop)?,
             original.replacen(
                 &format!("Icon={APP_ID}\n"),
-                &format!("Icon={APP_ID}-shell\n"),
+                &format!("Icon={APP_ID}-terminal\n"),
                 1
             )
         );
-        let svg = data.join(format!("icons/hicolor/scalable/apps/{APP_ID}-shell.svg"));
+        let svg = data.join(format!("icons/hicolor/scalable/apps/{APP_ID}-terminal.svg"));
         assert_eq!(fs::read_to_string(&svg)?, shell.body);
         assert_eq!(
             fs::symlink_metadata(&svg)?.permissions().mode() & 0o777,
@@ -576,16 +576,16 @@ mod tests {
         // If an installer overwrote the launcher back to the default icon, choosing the same
         // icon again reapplies it.
         fs::write(&desktop, &original)?;
-        update(data, AppIcon::Shell, &[], &notify)?;
+        update(data, AppIcon::Terminal, &[], &notify)?;
         let restored = fs::read_to_string(&desktop)?;
-        assert!(restored.contains(&format!("Icon={APP_ID}-shell\n")));
+        assert!(restored.contains(&format!("Icon={APP_ID}-terminal\n")));
         assert!(restored.ends_with(&format!("[Desktop Action New]\nIcon={APP_ID}\n")));
         assert_eq!(emits.get(), 3);
 
         // Foreign content or a broken symlink at the SVG path refuses without altering the
         // launcher.
         fs::write(&svg, "other artwork")?;
-        assert!(update(data, AppIcon::Shell, &[], &notify).is_err());
+        assert!(update(data, AppIcon::Terminal, &[], &notify).is_err());
         assert_eq!(fs::read_to_string(&svg)?, "other artwork");
         assert_eq!(fs::read_to_string(&desktop)?, restored);
         assert_eq!(emits.get(), 3);
@@ -610,7 +610,7 @@ mod tests {
         let notify = || emits.set(emits.get() + 1);
         let custom = desktop("custom");
         fs::write(&path, &custom)?;
-        update(data, AppIcon::Shell, &[], &notify)?;
+        update(data, AppIcon::Terminal, &[], &notify)?;
         assert_eq!(fs::read_to_string(&path)?, custom);
         assert!(!data.join("icons").exists());
         assert_eq!(emits.get(), 0);
@@ -619,7 +619,7 @@ mod tests {
         fs::rename(&path, &target)?;
         fs::write(&target, ENTRY)?;
         std::os::unix::fs::symlink(&target, &path)?;
-        update(data, AppIcon::Shell, &[], &notify)?;
+        update(data, AppIcon::Terminal, &[], &notify)?;
         assert!(path.is_symlink());
         assert_eq!(fs::read_to_string(&target)?, ENTRY);
         assert!(!data.join("icons").exists());
@@ -627,7 +627,7 @@ mod tests {
 
         // A broken symlink is ignored quietly too.
         fs::remove_file(&target)?;
-        update(data, AppIcon::Shell, &[], &notify)?;
+        update(data, AppIcon::Terminal, &[], &notify)?;
         assert!(path.is_symlink());
         assert!(!data.join("icons").exists());
         assert_eq!(emits.get(), 0);
@@ -652,7 +652,7 @@ mod tests {
         let notify = || emits.set(emits.get() + 1);
 
         // The default icon leaves a package install alone and creates no override.
-        update(&data, AppIcon::Shell, &dirs, &notify)?;
+        update(&data, AppIcon::Terminal, &dirs, &notify)?;
         assert!(!data.exists());
         assert_eq!(emits.get(), 0);
 
@@ -714,7 +714,7 @@ mod tests {
         assert_eq!(emits.get(), 3);
 
         // Returning to the default stops shadowing the package launcher.
-        update(&data, AppIcon::Shell, &dirs, &notify)?;
+        update(&data, AppIcon::Terminal, &dirs, &notify)?;
         assert!(!target.exists());
         assert!(
             folder
@@ -793,10 +793,10 @@ mod tests {
         assert_eq!(emits.get(), 1);
 
         // The default updates the unmarked file as before and leaves it in place.
-        update(&data, AppIcon::Shell, &dirs, &notify)?;
+        update(&data, AppIcon::Terminal, &dirs, &notify)?;
         let entry = fs::read_to_string(&path)?;
         assert!(!is_managed(&entry));
-        assert!(entry.contains(&format!("Icon={APP_ID}-shell\n")));
+        assert!(entry.contains(&format!("Icon={APP_ID}-terminal\n")));
         assert!(entry.contains("Exec=rex-rune %u\n"));
         assert_eq!(emits.get(), 2);
         Ok(())
@@ -817,7 +817,7 @@ mod tests {
         let notify = || emits.set(emits.get() + 1);
 
         update(&data, AppIcon::Bright, &dirs, &notify)?;
-        update(&data, AppIcon::Shell, &dirs, &notify)?;
+        update(&data, AppIcon::Terminal, &dirs, &notify)?;
         sync_managed(&data, AppIcon::Bright, &dirs, &notify)?;
         assert_eq!(fs::read_to_string(&path)?, custom);
         assert!(!data.join("icons").exists());
@@ -835,8 +835,8 @@ mod tests {
         fs::remove_file(&path)?;
         std::os::unix::fs::symlink(&target, &path)?;
         let linked = fs::read_to_string(&target)?;
-        update(&data, AppIcon::Shell, &dirs, &notify)?;
-        sync_managed(&data, AppIcon::Shell, &dirs, &notify)?;
+        update(&data, AppIcon::Terminal, &dirs, &notify)?;
+        sync_managed(&data, AppIcon::Terminal, &dirs, &notify)?;
         assert!(path.is_symlink());
         assert_eq!(fs::read_to_string(&target)?, linked);
         assert_eq!(emits.get(), 0);
@@ -876,7 +876,7 @@ mod tests {
         let notify = || emits.set(emits.get() + 1);
 
         // A saved Shell choice creates nothing on a package install.
-        sync_managed(&data, AppIcon::Shell, &dirs, &notify)?;
+        sync_managed(&data, AppIcon::Terminal, &dirs, &notify)?;
         assert!(!data.exists());
         assert_eq!(emits.get(), 0);
 
@@ -900,7 +900,7 @@ mod tests {
         assert_eq!(theme.metadata()?.modified()?, SystemTime::UNIX_EPOCH);
 
         // Returning to Shell at startup removes an existing marked override.
-        sync_managed(&data, AppIcon::Shell, &dirs, &notify)?;
+        sync_managed(&data, AppIcon::Terminal, &dirs, &notify)?;
         assert!(!target.exists());
         assert_eq!(emits.get(), 2);
         Ok(())
@@ -1013,8 +1013,8 @@ mod tests {
             ),
         )?;
         let before = fs::read_to_string(&outside_target)?;
-        update(&data, AppIcon::Shell, &dirs, &notify)?;
-        sync_managed(&data, AppIcon::Shell, &dirs, &notify)?;
+        update(&data, AppIcon::Terminal, &dirs, &notify)?;
+        sync_managed(&data, AppIcon::Terminal, &dirs, &notify)?;
         assert_eq!(fs::read_to_string(&outside_target)?, before);
         assert_eq!(emits.get(), 0);
 

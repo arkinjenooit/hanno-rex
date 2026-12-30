@@ -60,10 +60,11 @@ case "${1:-}" in
     --uninstall)
         [[ $# -eq 1 ]] || usage
         rm -f -- "$bin_dir/rex-rune" "$bin_dir/rex-linux" "$desktop" "$receipt"
+        [[ ! -L "$bin_dir/hanno_rex" ]] || rm -f -- "$bin_dir/hanno_rex"
         for size in 32 128 256; do
             rm -f -- "$icons/${size}x${size}/apps/dev.shuv.rex-rune.png"
         done
-        for icon in bright twilight vibe shell spookie; do
+        for icon in terminal bright twilight vibe shell spookie; do
             rm -f -- "$icons/scalable/apps/dev.shuv.rex-rune-$icon.svg"
         done
         remove_legacy_launcher
@@ -99,6 +100,10 @@ if $copy; then
     binary="$bin_dir/rex-rune"
     if [[ ! "$source_binary" -ef "$binary" ]]; then
         install -Dm755 "$source_binary" "$binary"
+    fi
+    # The name this fork goes by. Never over a file that is not this link.
+    if [[ ! -e "$bin_dir/hanno_rex" || -L "$bin_dir/hanno_rex" ]]; then
+        ln -sfn -- rex-rune "$bin_dir/hanno_rex"
     fi
     # An install from before the rename keeps answering to its old name: scripts,
     # aliases and key bindings that start rex-linux go on working.

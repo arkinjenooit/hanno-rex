@@ -115,7 +115,7 @@ impl Unavailable {
                 "None of your hosts is this computer's own Rex server, so there is no config to apply."
             }
             Self::NotRunning => {
-                "This computer's Rex server is not running, so its config is not applied. Rex Rune never starts it."
+                "This computer's Rex server is not running, so its config is not applied. hanno_rex never starts it."
             }
         }
     }

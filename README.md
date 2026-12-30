@@ -1,4 +1,10 @@
-# Rex Rune
+# hanno_rex
+
+hanno_rex is a personal fork of [Rex Rune](https://github.com/shuv1337/rex-rune) with
+cursor trails and an icon of its own. The app, its launcher and the `hanno_rex` command
+carry the new name. The crate, the `rex-rune` binary, the settings folder and the app ID
+keep the old one, so existing settings go on working. The rest of this page is Rex Rune's
+own; its published packages and updates are Rex Rune's, not this fork's.
 
 Rex Rune is an unofficial, independent native client for [Rex](https://www.superlogical.com/rex),
 the terminal multiplexer from Superlogical. It attaches to an existing Rex

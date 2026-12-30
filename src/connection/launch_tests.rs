@@ -36,7 +36,7 @@ fn everything_after_exec_is_the_command_word_for_word() {
     assert_eq!(hyphen.exec, strings(&["-weird", "--session", "x"]));
     assert_eq!(
         hyphen.session, None,
-        "the command's own words are never Rex Rune's"
+        "the command's own words are never hanno_rex's"
     );
 }
 

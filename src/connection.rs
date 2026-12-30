@@ -787,7 +787,7 @@ pub const ACTION_NOT_ALIGNED: &str =
     "Action not sent: Rex could not make the tab on screen active. Try it again.";
 
 /// What the person is told when the server took a stop request.
-const STOP_ACCEPTED: &str = "Server stop accepted. Rex Rune will not start it again.";
+const STOP_ACCEPTED: &str = "Server stop accepted. hanno_rex will not start it again.";
 
 /// How a person's Reload config ([`HostCommand::ReloadConfig`]) ended. The worker does not
 /// know whose server it is; the UI names it.

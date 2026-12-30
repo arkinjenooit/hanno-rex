@@ -1219,7 +1219,7 @@ pub fn section(s: &Workspace) -> El {
         [
             card(rows),
             footnote(
-                "Stored rex hosts can be added, edited, and removed from Rex Rune while this server is connected. Hosts declared in init.lua are read-only. Local preferences such as default shell and remote control stay on this client.",
+                "Stored rex hosts can be added, edited, and removed from hanno_rex while this server is connected. Hosts declared in init.lua are read-only. Local preferences such as default shell and remote control stay on this client.",
             ),
         ],
     )

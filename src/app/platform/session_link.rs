@@ -387,7 +387,7 @@ mod tests {
 
     #[test]
     fn a_frame_carries_the_link_and_token_and_nothing_else() {
-        for token in ["token-1", "launcher/Rex Rune/123-0-host_TIME42"] {
+        for token in ["token-1", "launcher/hanno_rex/123-0-host_TIME42"] {
             let sent = frame(&link(), Some(token));
             assert_eq!(read_frame(&sent), Some((link(), token.into())));
         }

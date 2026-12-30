@@ -186,7 +186,7 @@ def smoke(work):
             known_hosts = (work / "known_hosts").read_bytes()
             rotate(work, server)
             click("Check host key")
-            wait(lambda: find("Rex Rune will not connect"), "changed key refusal")
+            wait(lambda: find("hanno_rex will not connect"), "changed key refusal")
             assert not primary(), "changed key must not show a Trust button"
             captures("ssh-changed-key")
             assert (work / "known_hosts").read_bytes() == known_hosts

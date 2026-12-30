@@ -2294,7 +2294,7 @@ fn about_is_keyboard_reachable_and_opens_links_and_copies_details() {
     assert!(
         rt.elements()
             .iter()
-            .any(|e| e.text.as_deref() == Some("Rex Rune"))
+            .any(|e| e.text.as_deref() == Some("hanno_rex"))
     );
     assert!(
         rt.elements()
@@ -5075,7 +5075,7 @@ fn ssh_key_dialog_defaults_to_not_now_and_only_reconnects_after_self_check() {
     assert!(
         element_text(&rt, "dialog")
             .join(" ")
-            .contains("Rex Rune will not connect")
+            .contains("hanno_rex will not connect")
     );
     assert!(commands.try_recv().is_err());
 }

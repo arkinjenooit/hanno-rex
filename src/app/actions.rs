@@ -636,7 +636,7 @@ impl Spec {
             Handler::ChooseTheme => "Change terminal theme",
             Handler::CopyVersion => "Copy version info",
             Handler::ReportIssue => "Report an issue",
-            Handler::About => "About Rex Rune",
+            Handler::About => "About hanno_rex",
             Handler::CopyDebug => "Copy debug info",
         }
     }

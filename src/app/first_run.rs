@@ -17,10 +17,10 @@ use super::{
 use rune::{El, Tx, col, row, text};
 
 pub const TITLE: &str = "Connect to a Rex server";
-pub const BODY: &str = "Rex Rune shows terminals from a Rex server. Add a server you already use, or start Rex on this computer and Rex Rune will connect to it.";
+pub const BODY: &str = "hanno_rex shows terminals from a Rex server. Add a server you already use, or start Rex on this computer and hanno_rex will connect to it.";
 pub const ADD_HOST: &str = "Add host…";
 pub const USE_THIS_COMPUTER: &str = "Use this computer";
-pub const FOOTER: &str = "Rex Rune connects on its own when Rex starts on this computer.";
+pub const FOOTER: &str = "hanno_rex connects on its own when Rex starts on this computer.";
 
 /// Whether this window may still show the setup view, decided once at launch.
 #[derive(Debug, Default)]

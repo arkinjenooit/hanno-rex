@@ -58,7 +58,7 @@ pub enum ToolbarBehavior {
     Always,
 }
 
-/// Local app artwork. Missing and unknown choices use Shell.
+/// Local app artwork. Missing and unknown choices use Terminal.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AppIcon {
@@ -66,9 +66,10 @@ pub enum AppIcon {
     Twilight,
     Vibe,
     Spookie,
+    Shell,
     #[default]
     #[serde(other)]
-    Shell,
+    Terminal,
 }
 
 impl AppIcon {
@@ -1076,12 +1077,12 @@ mod tests {
         for value in [
             json!({}),
             json!({"interface": {}}),
-            json!({"interface": {"app_icon": "shell"}}),
+            json!({"interface": {"app_icon": "terminal"}}),
             json!({"interface": {"app_icon": "future_icon"}}),
             json!({"interface": {"app_icon": "Bright"}}),
         ] {
             let settings: Settings = serde_json::from_value(value).unwrap();
-            assert_eq!(settings.interface.app_icon, AppIcon::Shell);
+            assert_eq!(settings.interface.app_icon, AppIcon::Terminal);
         }
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("workspace.json");
@@ -1090,7 +1091,8 @@ mod tests {
             (AppIcon::Twilight, Some("twilight")),
             (AppIcon::Vibe, Some("vibe")),
             (AppIcon::Spookie, Some("spookie")),
-            (AppIcon::Shell, None),
+            (AppIcon::Shell, Some("shell")),
+            (AppIcon::Terminal, None),
         ] {
             let mut settings = Settings::default();
             settings.interface.app_icon = choice;
@@ -1114,7 +1116,7 @@ mod tests {
         let merged = Settings::load(&path).unwrap();
         assert_eq!(merged.interface.app_icon, AppIcon::Twilight);
         assert!(merged.interface.tab_numbers);
-        a.interface.app_icon = AppIcon::Shell;
+        a.interface.app_icon = AppIcon::Terminal;
         a.save_merged(&path).unwrap();
         let disk: serde_json::Value =
             serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();

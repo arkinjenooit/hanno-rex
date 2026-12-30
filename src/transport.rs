@@ -664,7 +664,7 @@ pub async fn control_via(
     connect(
         socket,
         reconnect,
-        "Rex Rune",
+        "hanno_rex",
         label,
         rexrs::ClientKind::App,
         max_rev,

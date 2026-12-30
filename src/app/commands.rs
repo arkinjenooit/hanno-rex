@@ -1522,7 +1522,7 @@ impl Workspace {
             );
         }
         rows.extend([
-            Command::action("app.about", G, "About Rex Rune", about::ABOUT)
+            Command::action("app.about", G, "About hanno_rex", about::ABOUT)
                 .keywords("version build license credits"),
             Command::row("app.help", G, help::command()).keywords("guide docs documentation"),
             Command::action("app.report_issue", G, "Report an issue", REPORT_ISSUE)

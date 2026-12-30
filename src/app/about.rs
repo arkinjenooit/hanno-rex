@@ -73,7 +73,7 @@ fn format_info(
     server: Option<&Server>,
 ) -> String {
     let mut info = format!(
-        "Rex Rune {}\nCommit: {commit}\nBuild date: {date}\nBuild channel: {channel}\nOS: {os}\n",
+        "hanno_rex {}\nCommit: {commit}\nBuild date: {date}\nBuild channel: {channel}\nOS: {os}\n",
         format_version(version)
     );
     if let Some(server) = server {
@@ -304,7 +304,7 @@ fn header(s: &Workspace) -> El {
                 .items_center()
                 .gap(5.)
                 .child(
-                    text("Rex Rune")
+                    text("hanno_rex")
                         .role("heading")
                         .font(medium(15.))
                         .color(rgb(ink())),
@@ -454,7 +454,7 @@ mod tests {
                 "linux (x86_64)",
                 Some(&server(Some("0.1.0-preview.15"), Some((10, 13))))
             ),
-            "Rex Rune 0.5.0\nCommit: abc1234\nBuild date: 2026-11-10 PST\nBuild channel: official\nOS: linux (x86_64)\nRex Server: 0.1.0-preview.15\nServer API revision: 12 (server supports 10–13)\n"
+            "hanno_rex 0.5.0\nCommit: abc1234\nBuild date: 2026-11-10 PST\nBuild channel: official\nOS: linux (x86_64)\nRex Server: 0.1.0-preview.15\nServer API revision: 12 (server supports 10–13)\n"
         );
     }
 
@@ -469,7 +469,7 @@ mod tests {
                 "linux",
                 Some(&server(None, None))
             ),
-            "Rex Rune 0.5.0\nCommit: a\nBuild date: b\nBuild channel: source\nOS: linux\nRex Server: Not reported\nServer API revision: 12\n"
+            "hanno_rex 0.5.0\nCommit: a\nBuild date: b\nBuild channel: source\nOS: linux\nRex Server: Not reported\nServer API revision: 12\n"
         );
     }
 
@@ -477,7 +477,7 @@ mod tests {
     fn source_archive_and_offline_report_are_honest() {
         assert_eq!(
             format_info("0.5.0", "unknown", "unknown", "source", "linux", None),
-            "Rex Rune 0.5.0\nCommit: unknown\nBuild date: unknown\nBuild channel: source\nOS: linux\n"
+            "hanno_rex 0.5.0\nCommit: unknown\nBuild date: unknown\nBuild channel: source\nOS: linux\n"
         );
         // Plain cargo builds default to source; release CI supplies its own marker.
         assert_eq!(
@@ -495,7 +495,7 @@ mod tests {
         assert_eq!(format_version("0.6.0"), "0.6.0");
         assert_eq!(format_version("v0.6.0"), "0.6.0");
         assert_eq!(format_version(" V1.2.3-rc.1 "), "1.2.3-rc.1");
-        assert!(format_info("v0.6.0", "a", "b", "c", "d", None).starts_with("Rex Rune 0.6.0\n"));
+        assert!(format_info("v0.6.0", "a", "b", "c", "d", None).starts_with("hanno_rex 0.6.0\n"));
     }
 
     #[test]

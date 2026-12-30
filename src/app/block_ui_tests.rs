@@ -45,7 +45,7 @@ fn unsupported_interface_explains_itself_and_keeps_availability_detail() {
     let rt = runtime(ws);
     assert_eq!(
         pane_text(&rt, "pane-unsupported"),
-        "Unsupported interface | Rex Rune can't display this block's interface yet."
+        "Unsupported interface | hanno_rex can't display this block's interface yet."
     );
     assert!(!has(&rt, "pane-opening:block:a"));
 

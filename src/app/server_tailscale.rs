@@ -333,7 +333,7 @@ fn outbound_meaning(s: &Workspace, endpoint: &str) -> &'static str {
     if endpoint.starts_with("ssh://") {
         "Programs on that server's machine can reach its saved tailnet hosts with this device's Tailscale identity, without the Tailscale app. It applies on that machine and does not carry this client's connections."
     } else if s.relay_home() == Some(s.active) {
-        "Programs on this computer, Rex Rune included, can reach saved tailnet hosts with this device's Tailscale identity, without the Tailscale app. Rex Rune then connects to its saved tailnet hosts through it, so each must also be in this server's host list."
+        "Programs on this computer, hanno_rex included, can reach saved tailnet hosts with this device's Tailscale identity, without the Tailscale app. hanno_rex then connects to its saved tailnet hosts through it, so each must also be in this server's host list."
     } else {
         "Programs on this server's machine can reach its saved tailnet hosts with this device's Tailscale identity, without the Tailscale app."
     }

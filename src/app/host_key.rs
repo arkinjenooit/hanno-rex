@@ -197,7 +197,7 @@ pub(super) fn dialog(s: &Workspace, endpoint: &str) -> El {
         Phase::Saved(check) => (format!("Host key trusted. {check}"), "Close"),
         Phase::Failed(reason) => (reason.clone(), "Close"),
         Phase::Changed(name) => {
-            let mut reason = "Rex Rune will not connect. If the machine was reinstalled, check the new key independently and remove the old one yourself.".to_owned();
+            let mut reason = "hanno_rex will not connect. If the machine was reinstalled, check the new key independently and remove the old one yourself.".to_owned();
             if let Some(name) = name {
                 reason.push_str(&format!(
                     " For example: ssh-keygen -R {}",

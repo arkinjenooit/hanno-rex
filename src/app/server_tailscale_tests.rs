@@ -741,7 +741,7 @@ fn this_computers_server_says_rex_rune_connects_through_it() {
     ws.settings.hosts[0].endpoint = ws.home.endpoint.clone();
     let rt = open(ws, (640., 480.));
     assert!(
-        page_text(&rt).contains("Rex Rune included"),
+        page_text(&rt).contains("hanno_rex included"),
         "{}",
         page_text(&rt)
     );
@@ -751,7 +751,7 @@ fn this_computers_server_says_rex_rune_connects_through_it() {
     let rt = open(ws, (640., 480.));
     assert!(
         page_text(&rt).contains("Programs on this server's machine")
-            && !page_text(&rt).contains("Rex Rune included"),
+            && !page_text(&rt).contains("hanno_rex included"),
         "another socket is not this computer's server"
     );
 }
@@ -770,7 +770,7 @@ fn without_unix_sockets_nothing_is_offered_through_this_computers_server() {
     let tailnet = "https://studio.tail1234.ts.net";
     assert!(ws.tailnet_relay.dial_for(tailnet).route(tailnet).is_none());
     let rt = open(home_relay(41, Some(true)), (640., 480.));
-    assert!(!page_text(&rt).contains("Rex Rune included"));
+    assert!(!page_text(&rt).contains("hanno_rex included"));
 }
 
 /// The host on this user's own socket, connected on `revision` with built-in Tailscale
