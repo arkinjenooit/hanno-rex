@@ -6,7 +6,7 @@ use crate::app::{
 };
 use rex_rune::{
     connection::Command,
-    settings::terminal::{CursorStyle, LocalEcho, OptionKey, SelectionColor},
+    settings::terminal::{CursorShader, CursorStyle, LocalEcho, OptionKey, SelectionColor},
     terminal::{CursorShape, Renderer, selection},
 };
 use std::sync::Arc;
@@ -250,6 +250,42 @@ fn the_cursor_preview_draws_the_chosen_shape_and_the_choice_is_saved() {
     let saved = Settings::load(&rt.state.settings_path).unwrap();
     assert_eq!(saved.terminal.cursor_style, CursorStyle::Underline);
     assert!(saved.terminal.cursor_force);
+    std::fs::remove_file(&rt.state.settings_path).ok();
+}
+
+#[test]
+fn cursor_thickness_rounding_and_shader_are_chosen_and_saved_and_the_sample_takes_a_click() {
+    let mut rt = terminal_settings(|s| s.settings.terminal.cursor_style = CursorStyle::Bar);
+    let saved = |rt: &Runtime<Workspace>| {
+        Settings::load(&rt.state.settings_path)
+            .unwrap()
+            .terminal
+            .clone()
+    };
+    // A press at the slider's far end.
+    reveal(&mut rt, "cursor-thickness");
+    let track = rect(&rt, "cursor-thickness");
+    let (x, y) = (track[0] + track[2] - 2., track[1] + track[3] / 2.);
+    rt.pointer_down(x, y);
+    rt.pointer_up(x, y);
+    settle(&mut rt);
+    assert_eq!(saved(&rt).cursor_thickness, 10);
+    let cell = rt.state.metrics().cell;
+    let drawn = rect(&rt, "cursor-preview-sample/cursor");
+    assert!((drawn[2] - cell.0.min(10.)).abs() < 0.5, "{drawn:?}");
+
+    flip(&mut rt, "cursor-rounded");
+    assert!(saved(&rt).cursor_rounded && !saved(&rt).selection_rounded);
+
+    assert!(!has(&rt, "cursor-trails"));
+    choose(&mut rt, "cursor-shader", "Frozen");
+    assert_eq!(saved(&rt).cursor_shader, CursorShader::Frozen);
+    reveal(&mut rt, "cursor-trails");
+    let grid = rect(&rt, "cursor-trails-sample");
+    rt.pointer_down(grid[0] + 3.5 * cell.0, grid[1] + 0.5 * cell.1);
+    rt.pointer_up(grid[0] + 3.5 * cell.0, grid[1] + 0.5 * cell.1);
+    rt.frame(1. / 60.);
+    assert_eq!(rt.state.cursor_demo.cell(), (3, 0));
     std::fs::remove_file(&rt.state.settings_path).ok();
 }
 
@@ -1806,6 +1842,9 @@ fn terminal_controls_are_indexed_and_reachable_at_minimum_size() {
             ("force style", "Force style", "cursor-force"),
             ("blink", "Blink speed", "cursor-blink"),
             ("smooth", "Smooth movement", "cursor-glide"),
+            ("thickness", "Adjust thickness", "cursor-thickness"),
+            ("shader", "Cursor shader", "cursor-shader"),
+            ("rounded cursor", "Rounded cursor corners", "cursor-rounded"),
             (
                 "copy on selection",
                 "Copy on selection",

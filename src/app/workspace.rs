@@ -233,6 +233,8 @@ pub struct Workspace {
     pub cursor_blink: super::cursor_blink::CursorBlink,
     /// Where that cursor is on its way to its cell, while Smooth movement is on.
     pub cursor_glide: super::cursor_glide::CursorGlide,
+    /// The cursor of the sample under Cursor shader in Settings.
+    pub cursor_demo: super::cursor_glide::CursorDemo,
     /// The Blink cycle field on the Terminal page, shown under Custom.
     pub blink_cycle_input: rune_kit::NumberFieldState,
     /// The custom new-tab working directory field on the Terminal page, shown under Custom.
@@ -592,6 +594,7 @@ impl Workspace {
             blur_offered: Default::default(),
             cursor_blink: Default::default(),
             cursor_glide: Default::default(),
+            cursor_demo: Default::default(),
             blink_cycle_input: Default::default(),
             new_tab_cwd_input,
             #[cfg(test)]

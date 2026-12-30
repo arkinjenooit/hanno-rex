@@ -10,12 +10,23 @@
 //! the pane or its font changes size, the program changes screen, or the person scrolls. It
 //! never glides under the system's reduced-motion setting or in a window that is not focused
 //! and on screen.
-use super::workspace::{HostId, Workspace};
+//!
+//! Cursor shader (off by default) is a second spring from the same cell to the same cell, a
+//! slower one: the trail reaches from it to the cursor and is gone when it arrives. It keeps
+//! every rule above, and does not need Smooth movement. Settings → Terminal has a sample of
+//! its own to try it in, which no terminal sees.
+use super::{
+    term::Trail,
+    workspace::{HostId, Workspace},
+};
+use rex_rune::settings::terminal::CursorShader;
 use rune::Tx;
 use std::time::Duration;
 
 /// How fast the glide closes in, per second: about nine tenths of the way in 90 ms.
 const RATE: f64 = 45.;
+/// The same for a trail's far end: about nine tenths of the way in 280 ms.
+const TRAIL_RATE: f64 = 14.;
 /// A cursor this close to its cell, in cells, is there.
 const NEAR: f64 = 0.02;
 
@@ -44,22 +55,26 @@ struct Axis {
 }
 
 impl Axis {
+    fn rest(at: f64) -> Self {
+        Self { at, speed: 0. }
+    }
+
     /// `dt` seconds nearer to `target`: the exact solution, so the path is the same at any
     /// frame rate, and a target that changes on the way bends it without a jump in speed.
-    fn step(&mut self, target: f64, dt: f64) {
+    fn step(&mut self, target: f64, rate: f64, dt: f64) {
         let away = self.at - target;
-        let drive = self.speed + RATE * away;
-        let decay = (-RATE * dt).exp();
+        let drive = self.speed + rate * away;
+        let decay = (-rate * dt).exp();
         self.at = target + (away + drive * dt) * decay;
-        self.speed = (self.speed - RATE * drive * dt) * decay;
+        self.speed = (self.speed - rate * drive * dt) * decay;
     }
 
     /// Keeps the speed from carrying the axis past a new target. A critically damped spring
-    /// crosses its target only when `at - target` and `speed + RATE * (at - target)` have
+    /// crosses its target only when `at - target` and `speed + rate * (at - target)` have
     /// opposite signs, so clamping the speed to that boundary keeps a retarget on one side.
-    fn aim(&mut self, target: f64) {
+    fn aim(&mut self, target: f64, rate: f64) {
         let away = self.at - target;
-        let limit = -RATE * away;
+        let limit = -rate * away;
         if away > 0. {
             self.speed = self.speed.max(limit);
         } else if away < 0. {
@@ -69,8 +84,51 @@ impl Axis {
         }
     }
 
-    fn near(self, target: f64) -> bool {
-        (self.at - target).abs() < NEAR && self.speed.abs() < NEAR * RATE
+    fn near(self, target: f64, rate: f64) -> bool {
+        (self.at - target).abs() < NEAR && self.speed.abs() < NEAR * rate
+    }
+}
+
+/// A point that follows the cursor's cell.
+#[derive(Clone, Copy, Debug)]
+struct Point {
+    x: Axis,
+    y: Axis,
+    rate: f64,
+}
+
+impl Point {
+    fn rest((x, y): (f64, f64), rate: f64) -> Self {
+        Self {
+            x: Axis::rest(x),
+            y: Axis::rest(y),
+            rate,
+        }
+    }
+
+    /// Turns to a new cell, or is there at once where it does not move.
+    fn aim(&mut self, to: (f64, f64), moves: bool) {
+        if moves {
+            self.x.aim(to.0, self.rate);
+            self.y.aim(to.1, self.rate);
+        } else {
+            *self = Self::rest(to, self.rate);
+        }
+    }
+
+    /// True once it is on `to`, exactly.
+    fn step(&mut self, to: (f64, f64), dt: f64) -> bool {
+        self.x.step(to.0, self.rate, dt);
+        self.y.step(to.1, self.rate, dt);
+        let there = self.x.near(to.0, self.rate) && self.y.near(to.1, self.rate);
+        if there {
+            *self = Self::rest(to, self.rate);
+        }
+        there
+    }
+
+    fn at(self) -> (f32, f32) {
+        (self.x.at as f32, self.y.at as f32)
     }
 }
 
@@ -80,23 +138,42 @@ struct Glide {
     /// The cursor's cell: column and row from the pane's top.
     target: (u16, u16),
     predicted: bool,
-    x: Axis,
-    y: Axis,
-    /// The clock at the last step while the cursor moves; none at rest.
+    /// Where the cursor is drawn.
+    head: Point,
+    /// The trail's far end.
+    tail: Point,
+    /// The clock at the last step while either moves; none at rest.
     stepped: Option<f64>,
 }
+
+/// A cursor that may move: its pane, its cell, its ground and whether the cell is predicted.
+type Target = (Pane, (u16, u16), Ground, bool);
 
 #[derive(Default)]
 pub struct CursorGlide(Option<Glide>);
 
 impl CursorGlide {
-    /// Where `pane` draws its cursor, in cells from its top left corner; none draws it on its
-    /// own cell, including a glide at rest and a pane this glide does not track.
-    pub fn at(&self, pane: &Pane) -> Option<(f32, f32)> {
+    fn moves(&self, pane: &Pane) -> Option<&Glide> {
         self.0
             .as_ref()
             .filter(|glide| glide.stepped.is_some() && glide.pane == *pane)
-            .map(|glide| (glide.x.at as f32, glide.y.at as f32))
+    }
+
+    /// Where `pane` draws its cursor, in cells from its top left corner; none draws it on its
+    /// own cell, including a glide at rest and a pane this glide does not track.
+    pub fn at(&self, pane: &Pane) -> Option<(f32, f32)> {
+        self.moves(pane).map(|glide| glide.head.at())
+    }
+
+    /// The trail `pane` draws behind its cursor now.
+    pub fn trail(&self, pane: &Pane, shader: CursorShader) -> Option<Trail> {
+        let glide = self.moves(pane)?;
+        let tail = glide.tail.at();
+        (shader != CursorShader::Off && tail != glide.head.at()).then(|| Trail {
+            shader,
+            tail,
+            time: (glide.stepped.unwrap_or_default() % 100.) as f32,
+        })
     }
 
     #[cfg(test)]
@@ -108,17 +185,116 @@ impl CursorGlide {
     pub fn moving(&self) -> bool {
         self.0.as_ref().is_some_and(|glide| glide.stepped.is_some())
     }
+
+    /// Steps to `clock` (seconds) and asks for the next frame while something moves. True when
+    /// it has to be drawn somewhere else, so the view runs again.
+    fn poll(
+        &mut self,
+        target: Option<Target>,
+        glides: bool,
+        trails: bool,
+        clock: f64,
+        tx: &mut Tx,
+    ) -> bool {
+        let Some((pane, target, ground, predicted)) = target else {
+            // Gone in the middle of a glide, the cursor is on its cell in this frame.
+            return self.0.take().is_some_and(|glide| glide.stepped.is_some());
+        };
+        let to = (f64::from(target.0), f64::from(target.1));
+        let (head, tail) = (Point::rest(to, RATE), Point::rest(to, TRAIL_RATE));
+        let glide = match &mut self.0 {
+            Some(glide) if glide.pane == pane && glide.ground == ground => glide,
+            other => {
+                let moving = other.as_ref().is_some_and(|glide| glide.stepped.is_some());
+                *other = Some(Glide {
+                    pane,
+                    ground,
+                    target,
+                    predicted,
+                    head,
+                    tail,
+                    stepped: None,
+                });
+                return moving;
+            }
+        };
+        if glide.predicted && !predicted && glide.target != target {
+            let moving = glide.stepped.is_some();
+            glide.target = target;
+            glide.predicted = false;
+            (glide.head, glide.tail) = (head, tail);
+            glide.stepped = None;
+            return moving;
+        }
+        glide.predicted = predicted;
+        if glide.target != target {
+            glide.target = target;
+            glide.head.aim(to, glides);
+            glide.tail.aim(to, trails);
+            glide.stepped.get_or_insert(clock);
+        }
+        let Some(stepped) = glide.stepped else {
+            return false;
+        };
+        let dt = (clock - stepped).max(0.);
+        let landed = glide.head.step(to, dt);
+        if glide.tail.step(to, dt) && landed {
+            glide.stepped = None;
+        } else {
+            glide.stepped = Some(clock);
+            tx.wake_after(Duration::ZERO);
+        }
+        true
+    }
+}
+
+/// The sample cursor under Cursor shader in Settings → Terminal.
+#[derive(Default)]
+pub struct CursorDemo {
+    /// The cell last clicked; none is the end of the sample's text.
+    pub at: Option<(u16, u16)>,
+    glide: CursorGlide,
+}
+
+/// What the sample says.
+pub const DEMO: [&str; 2] = ["# Cursor trails", "Click anywhere to move the cursor."];
+
+impl CursorDemo {
+    /// The sample's stand-in for a pane.
+    fn pane() -> Pane {
+        (HostId(u64::MAX), String::new())
+    }
+
+    pub fn cell(&self) -> (u16, u16) {
+        self.at.unwrap_or((DEMO[1].len() as u16, 1))
+    }
+
+    /// Where its cursor is drawn, in cells.
+    pub fn drawn(&self) -> (f32, f32) {
+        let cell = self.cell();
+        self.glide
+            .at(&Self::pane())
+            .unwrap_or((cell.0.into(), cell.1.into()))
+    }
+
+    pub fn trail(&self, shader: CursorShader) -> Option<Trail> {
+        self.glide.trail(&Self::pane(), shader)
+    }
 }
 
 impl Workspace {
-    /// The pane whose cursor may glide: its cell, ground and whether the cell is predicted.
-    fn glide_target(&self, tx: &Tx) -> Option<(Pane, (u16, u16), Ground, bool)> {
-        if !self.settings.terminal.cursor_glide
-            || !self.window_focused
-            || self.panel.is_some()
-            || self.cursor_blink.reduced_motion.get()
-            || !tx.window_visible()
-        {
+    /// Whether a cursor moves or leaves a trail now, wherever it is.
+    fn cursors_move(&self, tx: &Tx) -> bool {
+        let config = &self.settings.terminal;
+        (config.cursor_glide || config.cursor_shader != CursorShader::Off)
+            && self.window_focused
+            && !self.cursor_blink.reduced_motion.get()
+            && tx.window_visible()
+    }
+
+    /// The pane whose cursor may glide.
+    fn glide_target(&self) -> Option<Target> {
+        if self.panel.is_some() {
             return None;
         }
         let pane = self.focused_key()?;
@@ -129,79 +305,32 @@ impl Workspace {
         Some((pane, target, ground, predicted))
     }
 
-    /// Steps the glide to `clock` (seconds) and asks for the next frame while the cursor
-    /// moves. True when it has to be drawn somewhere else, so the view runs again.
+    /// The sample's cursor, while its page is open.
+    fn demo_target(&self) -> Option<Target> {
+        (self.settings.terminal.cursor_shader != CursorShader::Off && self.terminal_page_mounted())
+            .then(|| {
+                let ground = Ground {
+                    cell: self.metrics().cell,
+                    shown: (0, 0),
+                    screen: (0, 0),
+                    alt_screen: false,
+                    start: 0,
+                };
+                (CursorDemo::pane(), self.cursor_demo.cell(), ground, false)
+            })
+    }
+
+    /// Steps the pane's cursor and the Settings sample's. True when the view has to run again.
     pub(super) fn poll_cursor_glide(&mut self, clock: f64, tx: &mut Tx) -> bool {
-        let Some((pane, target, ground, predicted)) = self.glide_target(tx) else {
-            // Gone in the middle of a glide, the cursor is on its cell in this frame.
-            return self
-                .cursor_glide
-                .0
-                .take()
-                .is_some_and(|glide| glide.stepped.is_some());
-        };
-        let to = (f64::from(target.0), f64::from(target.1));
-        let glide = match &mut self.cursor_glide.0 {
-            Some(glide) if glide.pane == pane && glide.ground == ground => glide,
-            other => {
-                let moving = other.as_ref().is_some_and(|glide| glide.stepped.is_some());
-                let at = |at| Axis { at, speed: 0. };
-                *other = Some(Glide {
-                    pane,
-                    ground,
-                    target,
-                    predicted,
-                    x: at(to.0),
-                    y: at(to.1),
-                    stepped: None,
-                });
-                return moving;
-            }
-        };
-        if glide.predicted && !predicted && glide.target != target {
-            let moving = glide.stepped.is_some();
-            glide.target = target;
-            glide.predicted = false;
-            glide.x = Axis {
-                at: to.0,
-                speed: 0.,
-            };
-            glide.y = Axis {
-                at: to.1,
-                speed: 0.,
-            };
-            glide.stepped = None;
-            return moving;
-        }
-        glide.predicted = predicted;
-        if glide.target != target {
-            glide.target = target;
-            glide.x.aim(to.0);
-            glide.y.aim(to.1);
-            glide.stepped.get_or_insert(clock);
-        }
-        let Some(stepped) = glide.stepped else {
-            return false;
-        };
-        let dt = (clock - stepped).max(0.);
-        glide.x.step(to.0, dt);
-        glide.y.step(to.1, dt);
-        if glide.x.near(to.0) && glide.y.near(to.1) {
-            (glide.x, glide.y) = (
-                Axis {
-                    at: to.0,
-                    speed: 0.,
-                },
-                Axis {
-                    at: to.1,
-                    speed: 0.,
-                },
-            );
-            glide.stepped = None;
+        let config = &self.settings.terminal;
+        let glides = config.cursor_glide;
+        let trails = config.cursor_shader != CursorShader::Off;
+        let (pane, demo) = if self.cursors_move(tx) {
+            (self.glide_target(), self.demo_target())
         } else {
-            glide.stepped = Some(clock);
-            tx.wake_after(Duration::ZERO);
-        }
-        true
+            (None, None)
+        };
+        let moved = self.cursor_glide.poll(pane, glides, trails, clock, tx);
+        self.cursor_demo.glide.poll(demo, glides, trails, clock, tx) || moved
     }
 }

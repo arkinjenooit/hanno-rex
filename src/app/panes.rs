@@ -12,7 +12,7 @@ use super::{
     panel::{Form, Intent, PanelKind},
     slots::{SlotCtx, SlotDrag, SlotState},
     tab_icons,
-    term::{self, CursorLook, GridLook, Metrics, MouseGesture, PrimaryPress},
+    term::{self, CursorForm, CursorLook, GridLook, Metrics, MouseGesture, PrimaryPress},
     theme::*,
     widgets::{Pill, glyph, offline_word, pill},
     workspace::{DividerDrag, Workspace},
@@ -741,6 +741,11 @@ fn pane_card(
                         && !s.cursor_blink.reduced_motion.get()
                         && s.settings.terminal.cursor_glide
                 }),
+                trail: s
+                    .cursor_glide
+                    .trail(&key, s.settings.terminal.cursor_shader)
+                    .filter(|_| keyboard && !s.cursor_blink.reduced_motion.get()),
+                form: CursorForm::of(&s.settings.terminal),
                 ime: (keyboard && !s.copy_mode_on(&key)).then(|| s.terminal_option_as_alt()),
                 colors,
             };

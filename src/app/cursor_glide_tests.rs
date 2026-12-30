@@ -3,7 +3,7 @@
 //! cursor that something other than its program moved.
 use super::pane_verb_tests::{framed_terminal, rect};
 use super::*;
-use rex_rune::settings::terminal::LocalEcho;
+use rex_rune::settings::terminal::{CursorShader, LocalEcho};
 use rex_rune::terminal::Renderer;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -494,6 +494,87 @@ fn an_invisible_window_and_a_focused_find_field_land_the_cursor_at_once() {
     assert!(rig.is_at(0., 0.) && !rig.moving(), "find field focused");
 }
 
+/// A pane at rest with a Cursor shader chosen.
+fn trailing(shader: CursorShader, glide: bool) -> Rig {
+    let mut rig = gliding(glide);
+    rig.rt
+        .update(move |s, _| s.settings.terminal.cursor_shader = shader);
+    rig.rt.frame(FRAME);
+    rig.rt.frame(FRAME);
+    rig
+}
+
+const TRAIL: &str = "gblock:a/cursor-trail";
+
+#[test]
+fn a_trail_follows_the_cursor_and_is_gone_when_it_arrives() {
+    for glide in [false, true] {
+        let mut rig = trailing(CursorShader::Frozen, glide);
+        assert!(!has(&rig.rt, TRAIL) && rig.rt.wake_deadline().is_none());
+        rig.output(b"\x1b[4;30H");
+        rig.rt.frame(FRAME);
+        rig.rt.frame(FRAME);
+        assert_eq!(rig.is_at(29., 3.), !glide, "the shader does not move it");
+        let first = rect(&rig.rt, TRAIL);
+        for _ in 0..8 {
+            rig.rt.frame(FRAME);
+        }
+        let later = rect(&rig.rt, TRAIL);
+        assert!(
+            later[2] < first[2] || glide,
+            "it shortens: {first:?} {later:?}"
+        );
+        let took = rig.land();
+        assert!(took < 0.8, "{took}");
+        rig.rt.frame(FRAME);
+        assert!(!has(&rig.rt, TRAIL) && rig.is_at(29., 3.));
+        assert_eq!(rig.rt.wake_deadline(), None, "nothing runs at rest");
+        assert!(rig.host.is_empty() && rig.pty.is_empty(), "nothing is sent");
+    }
+}
+
+#[test]
+fn no_trail_when_off_under_reduced_motion_or_in_an_unfocused_window() {
+    let mut rig = trailing(CursorShader::Off, true);
+    rig.output(b"\x1b[4;30H");
+    rig.rt.frame(FRAME);
+    rig.rt.frame(FRAME);
+    assert!(rig.moving() && !has(&rig.rt, TRAIL));
+
+    let mut rig = trailing(CursorShader::Blaze, false);
+    rig.output(b"\x1b[4;30H");
+    rig.rt.frame(FRAME);
+    rig.rt.frame(FRAME);
+    assert!(has(&rig.rt, TRAIL));
+    rig.rt.update(|s, _| s.window_focused = false);
+    rig.rt.frame(FRAME);
+    assert!(!has(&rig.rt, TRAIL) && !rig.moving());
+
+    let mut rig = trailing(CursorShader::Blaze, false);
+    rig.rt
+        .update(|s, _| s.cursor_blink.reduced_motion.set(true));
+    rig.output(b"\x1b[4;30H");
+    assert!(!rig.moving());
+}
+
+#[test]
+fn thickness_and_rounding_shape_the_cursor_and_leave_the_grid_alone() {
+    let mut rig = gliding(false);
+    let grid = rect(&rig.rt, "grid:block:a");
+    rig.output(b"\x1b[6 q");
+    rig.rt.frame(FRAME);
+    assert!((rect(&rig.rt, CURSOR)[2] - 2.).abs() < 0.01);
+    rig.rt.update(|s, _| {
+        s.settings.terminal.cursor_thickness = 4;
+        s.settings.terminal.cursor_rounded = true;
+    });
+    rig.rt.frame(FRAME);
+    assert!((rect(&rig.rt, CURSOR)[2] - 4.).abs() < 0.01);
+    assert!(rig.is_at(2., 0.));
+    assert_eq!(rect(&rig.rt, "grid:block:a"), grid);
+    assert!(rig.host.is_empty() && rig.pty.is_empty(), "nothing is sent");
+}
+
 /// A block and a bar on their way across text, and the Cursor card (run alone with
 /// `--ignored` and `REX_TEST_SNAP_DIR`).
 #[test]
@@ -556,6 +637,95 @@ fn cursor_glide_draw() {
                 rig.rt.frame(FRAME);
             }
             camera.snap(&mut rig.rt, "cursor-glide-settings");
+        }
+    }
+}
+
+/// Every Cursor shader on its way across text, and the Cursor card with its sample (run alone
+/// with `--ignored` and `REX_TEST_SNAP_DIR`).
+#[test]
+#[ignore = "real-font captures: run alone with --ignored and REX_TEST_SNAP_DIR"]
+fn cursor_shader_draw() {
+    use super::pane_verb_tests::Camera;
+    let Some(mut camera) = Camera::new() else {
+        return;
+    };
+    let fonts = crate::app::fonts::load("IBM Plex Mono", &[]);
+    let _families = rune::text::with_families("Inter", "IBM Plex Mono");
+    for shader in [
+        CursorShader::Smear,
+        CursorShader::Blaze,
+        CursorShader::Frozen,
+    ] {
+        let (mut ws, _host) = tabbed_workspace("single");
+        ws.settings.terminal.cursor_shader = shader;
+        ws.settings.terminal.cursor_rounded = true;
+        let (sender, pty) = flume::unbounded();
+        let text = b"$ cargo test --locked\r\n3 passed, 0 failed\r\nFinished dev profile";
+        let mut terminal = framed_terminal(&mut ws, "block:a", &sender, text);
+        terminal.vt_write(b"\x1b[1;1H");
+        let mut rt = Runtime::with_text(
+            ws,
+            view,
+            (640., 480.),
+            Env::new(true, 1.),
+            rune::text::TextSystem::new(fonts.files, fonts.families),
+        );
+        rt.poll = Some(crate::app::poll);
+        let (_, host) = flume::unbounded();
+        let mut rig = Rig {
+            rt,
+            host,
+            pty,
+            terminal,
+        };
+        rig.show();
+        for _ in 0..90 {
+            rig.rt.frame(FRAME);
+        }
+        rig.output(b"\x1b[6;34H");
+        for _ in 0..4 {
+            rig.rt.frame(FRAME);
+        }
+        let name = shader.name().to_lowercase();
+        let pixels = camera.snap_shaded(&mut rig.rt, &format!("cursor-shader-{name}"));
+        // The shader ran: each kind has its own colour where the plain shape would be white.
+        let (cursor, cell) = (rect(&rig.rt, CURSOR), rig.rt.state.metrics().cell);
+        let at = |x: f32, y: f32| {
+            let i = (y as usize * 640 + x as usize) * 4;
+            [pixels[i], pixels[i + 1], pixels[i + 2]].map(i32::from)
+        };
+        let [r, _, b] = at(cursor[0] - 4., cursor[1] + cell.1 / 2.);
+        match shader {
+            CursorShader::Blaze => assert!(r > b + 40, "{r} {b}"),
+            CursorShader::Frozen => assert!(b > r + 40, "{r} {b}"),
+            _ => assert!((r - b).abs() < 60, "{r} {b}"),
+        }
+        if shader == CursorShader::Frozen {
+            rig.rt.update(|s, tx| {
+                s.settings.terminal.cursor_style =
+                    rex_rune::settings::terminal::CursorStyle::Underline;
+                s.perform(Intent::Settings, tx);
+                s.open_section(crate::app::panel::SettingsSection::Terminal);
+            });
+            for _ in 0..90 {
+                rig.rt.frame(FRAME);
+            }
+            let scroll = rect(&rig.rt, "settings-scroll:terminal");
+            let (x, y) = (scroll[0] + scroll[2] / 2., scroll[1] + scroll[3] / 2.);
+            let down = rect(&rig.rt, "cursor-glide")[1] - y;
+            rig.rt.pointer_move(x, y);
+            rig.rt.wheel(x, y, -down);
+            for _ in 0..90 {
+                rig.rt.frame(FRAME);
+            }
+            let well = rect(&rig.rt, "cursor-trails");
+            rig.rt.pointer_down(well[0] + 30., well[1] + 14.);
+            rig.rt.pointer_up(well[0] + 30., well[1] + 14.);
+            for _ in 0..5 {
+                rig.rt.frame(FRAME);
+            }
+            camera.snap_shaded(&mut rig.rt, "cursor-shader-settings");
         }
     }
 }

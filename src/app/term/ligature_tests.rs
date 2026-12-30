@@ -125,6 +125,8 @@ fn grid_view(s: &Grid, _: &mut Cx<Grid>) -> El {
             cursor_force: None,
             blink_off: false,
             glide: None,
+            trail: None,
+            form: CursorForm::default(),
             ime: None,
             colors: TermColors::default(),
         },

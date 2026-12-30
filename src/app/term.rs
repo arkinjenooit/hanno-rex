@@ -41,6 +41,9 @@ mod image_cache_tests;
 #[cfg(test)]
 mod ligature_tests;
 pub mod preview;
+mod trail;
+use trail::trail_el;
+pub use trail::{CursorForm, Trail};
 #[cfg(test)]
 mod selection_tests;
 #[cfg(test)]
@@ -2376,6 +2379,9 @@ pub struct GridLook {
     /// Where the program's cursor is drawn while it glides to its cell, in cells from the
     /// pane's top left corner (Smooth movement); none draws it on its cell.
     pub glide: Option<(f32, f32)>,
+    /// The trail behind that cursor (Cursor shader).
+    pub trail: Option<Trail>,
+    pub form: CursorForm,
     /// The terminal owns the input method when this is set, even without a visible cursor.
     pub ime: Option<rune::OptionAsAlt>,
     pub colors: TermColors,
@@ -2720,8 +2726,8 @@ pub fn grid(key: &str, term: &Term, m: &Metrics, look: GridLook) -> El {
                 CursorLook::Block => CursorShape::Block,
                 CursorLook::Hollow => CursorShape::Hollow,
             };
-            let cursor =
-                cursor_el(shape, (px, py), (width, ch), color).key(format!("{key}/copy-cursor"));
+            let cursor = cursor_el(shape, (px, py), (width, ch), CursorForm::default(), color)
+                .key(format!("{key}/copy-cursor"));
             grid = grid.child(cursor);
             if shape == CursorShape::Block
                 && let Some(cell) = frame
@@ -2769,8 +2775,15 @@ pub fn grid(key: &str, term: &Term, m: &Metrics, look: GridLook) -> El {
             CursorLook::Block => look.cursor_force.unwrap_or(frame.cursor_shape),
             CursorLook::Hollow => CursorShape::Hollow,
         };
-        let cursor =
-            cursor_el(shape, (left * cw, top * ch), m.cell, color).key(format!("{key}/cursor"));
+        if let Some(trail) = look.trail {
+            let at = (left, top);
+            grid = grid.child(
+                trail_el(trail, at, shape, m.cell, look.form, frame.cursor_color)
+                    .key(format!("{key}/cursor-trail")),
+            );
+        }
+        let cursor = cursor_el(shape, (left * cw, top * ch), m.cell, look.form, color)
+            .key(format!("{key}/cursor"));
         // The character of a cell under a block cursor, drawn again in its text colour.
         let glyph = |x: usize, y: usize, (px, py): (f32, f32)| {
             let row = frame.cells.get(y)?;
@@ -2811,7 +2824,11 @@ pub fn grid(key: &str, term: &Term, m: &Metrics, look: GridLook) -> El {
                     let at = ((col as f32 - left) * cw, (row as f32 - top) * ch);
                     glyph(col, row + start, at)
                 });
-            grid = grid.child(cursor.clip_rounded(0.).children(under));
+            grid = grid.child(
+                cursor
+                    .clip_rounded(look.form.radius(shape, m.cell))
+                    .children(under),
+            );
         }
     }
     if let Some(option_as_alt) = look.ime {
@@ -2865,13 +2882,21 @@ fn ime_cell(
 }
 
 /// The cursor, `shape` on the cell at `at`.
-fn cursor_el(shape: CursorShape, at: (f32, f32), cell: (f32, f32), color: rune::Color) -> El {
-    let ((x, y), (cw, ch)) = (at, cell);
+fn cursor_el(
+    shape: CursorShape,
+    at: (f32, f32),
+    cell: (f32, f32),
+    form: CursorForm,
+    color: rune::Color,
+) -> El {
+    let [x, y, w, h] = form.rect(shape, cell);
+    let cursor = el()
+        .absolute(at.0 + x, at.1 + y)
+        .size(w, h)
+        .radius(form.radius(shape, cell));
     match shape {
-        CursorShape::Block => el().absolute(x, y).size(cw, ch).fill(color),
-        CursorShape::Bar => el().absolute(x, y).size(2., ch).fill(color),
-        CursorShape::Underline => el().absolute(x, y + ch - 2.).size(cw, 2.).fill(color),
-        CursorShape::Hollow => el().absolute(x, y).size(cw, ch).border(1., color),
+        CursorShape::Hollow => cursor.border(1., color),
+        _ => cursor.fill(color),
     }
 }
 
@@ -3006,6 +3031,8 @@ mod tests {
                 cursor_force: None,
                 blink_off: false,
                 glide: None,
+                trail: None,
+                form: CursorForm::default(),
                 ime: None,
                 colors: TermColors::default(),
             };
@@ -3558,6 +3585,8 @@ mod tests {
             cursor_force: None,
             blink_off: false,
             glide: None,
+            trail: None,
+            form: CursorForm::default(),
             ime: None,
             colors: TermColors::default(),
         };
@@ -3825,6 +3854,8 @@ mod tests {
                 cursor_force: None,
                 blink_off: false,
                 glide: None,
+                trail: None,
+                form: CursorForm::default(),
                 ime: None,
                 colors: TermColors::default(),
             };
@@ -3981,6 +4012,8 @@ mod tests {
                 cursor_force: None,
                 blink_off: false,
                 glide: None,
+                trail: None,
+                form: CursorForm::default(),
                 ime: None,
                 colors: TermColors::default(),
             };
@@ -4102,6 +4135,8 @@ mod tests {
                 cursor_force: None,
                 blink_off: s.off,
                 glide: None,
+                trail: None,
+                form: CursorForm::default(),
                 ime: None,
                 colors: TermColors::default(),
             };
@@ -4220,6 +4255,8 @@ mod tests {
                     cursor_force: None,
                     blink_off: false,
                     glide: *glide,
+                    trail: None,
+                    form: CursorForm::default(),
                     ime: None,
                     colors: TermColors::default(),
                 };
@@ -4364,6 +4401,8 @@ mod tests {
                 cursor_force: None,
                 blink_off: false,
                 glide: None,
+                trail: None,
+                form: CursorForm::default(),
                 ime: None,
                 colors: s.colors,
             };
@@ -4467,6 +4506,8 @@ mod tests {
                 cursor_force: None,
                 blink_off: false,
                 glide: None,
+                trail: None,
+                form: CursorForm::default(),
                 ime: s.ime.then_some(rune::OptionAsAlt::None),
                 colors: TermColors::default(),
             };

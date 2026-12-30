@@ -3,8 +3,8 @@
 //! corners and cursor shapes included. Like a terminal, a preview never animates; its cursor
 //! blinks with the panes' when Blink speed is on.
 use super::{
-    Marks, Metrics, RowBg, RowPass, RunStyle, TermColors, cursor_el, glyph_run, row_pass,
-    selection_corners,
+    CursorForm, Marks, Metrics, RowBg, RowPass, RunStyle, TermColors, Trail, cursor_el, glyph_run,
+    row_pass, selection_corners, trail_el,
 };
 use crate::app::theme::{STILL, rgb};
 use rex_rune::terminal::{Cell, CursorShape};
@@ -50,6 +50,10 @@ pub struct Sample<'a> {
     pub selection: Option<(usize, usize, usize)>,
     /// (column, line) and the shape.
     pub cursor: Option<((usize, usize), CursorShape)>,
+    pub form: CursorForm,
+    /// Where the cursor is drawn when that is not its cell, in cells, and its trail.
+    pub glide: Option<(f32, f32)>,
+    pub trail: Option<Trail>,
     /// The terminal's default text and cursor colours.
     pub text: u32,
     pub cursor_color: u32,
@@ -153,12 +157,29 @@ pub fn sample(key: &str, sample: &Sample<'_>, m: &Metrics, colors: &TermColors) 
     if let Some(((col, line), shape)) = sample.cursor
         && !sample.blink_off
     {
-        let at = (col as f32 * m.cell.0, line as f32 * m.cell.1);
+        let place = sample.glide.unwrap_or((col as f32, line as f32));
+        if let Some(trail) = sample.trail {
+            grid = grid.child(
+                trail_el(
+                    trail,
+                    place,
+                    shape,
+                    m.cell,
+                    sample.form,
+                    sample.cursor_color,
+                )
+                .key(format!("{key}/cursor-trail")),
+            );
+        }
+        let at = (place.0 * m.cell.0, place.1 * m.cell.1);
         grid = grid.child(
-            cursor_el(shape, at, m.cell, rgb(sample.cursor_color)).key(format!("{key}/cursor")),
+            cursor_el(shape, at, m.cell, sample.form, rgb(sample.cursor_color))
+                .key(format!("{key}/cursor")),
         );
         // As in a pane: the character under a block cursor is drawn again in its text colour.
+        // One on its way covers what it passes: this text is only a sample.
         if shape == CursorShape::Block
+            && place == (col as f32, line as f32)
             && let Some(cell) = rows
                 .get(line)
                 .and_then(|cells| cells.get(col))

@@ -869,7 +869,13 @@ the pane with the keyboard glide to its new cell. Text appears in place at once,
 typing goes to the new cell from the first frame. The cursor lands without a glide when
 another pane takes the keyboard, a program switches between the main and alternate
 screen, or the pane or font changes size, and always while the system asks for reduced
-motion. It does not depend on **Animation style**. **Scroll speed** (Settings → Terminal → Scrolling,
+motion. It does not depend on **Animation style**. **Adjust thickness**
+(`terminal.cursor_thickness`, 1 to 10 pt, 2 by default) sets the width of a bar and the
+height of an underline, and **Rounded cursor corners** (`terminal.cursor_rounded`) rounds
+every cursor shape but copy mode's. **Cursor shader** (`terminal.cursor_shader`: `smear`,
+`blaze` or `frozen`, Off by default) draws a trail from the old cell to the cursor, with or
+without Smooth movement and under the same limits; where the graphics driver cannot run the
+shader the trail is a plain translucent shape. Each is saved only when changed. **Scroll speed** (Settings → Terminal → Scrolling,
 `terminal.scroll_multiplier`, default 1 and omitted at the default) scales terminal
 mouse-wheel and touchpad scrolling from 0.25× to 5×. On every platform a notched
 mouse wheel moves 3 lines per notch at 1×, independent of font size and OS wheel-line

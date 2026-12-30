@@ -706,6 +706,25 @@ impl Camera {
         )
     }
 
+    /// [`Self::snap`] through the window's own renderer, which also runs element shaders.
+    pub(super) fn snap_shaded(&mut self, rt: &mut Runtime<Workspace>, name: &str) -> Vec<u8> {
+        let ((width, height), scale) = (rt.viewport(), rt.env().scale);
+        let size = (
+            (width * scale).round() as u32,
+            (height * scale).round() as u32,
+        );
+        let (device, queue) = (&self.gpu.device, &self.gpu.queue);
+        let target = rune::render::Offscreen::new(device, size.0, size.1);
+        self.painter
+            .render_runtime_to_offscreen(device, queue, &target, rt);
+        let pixels = target.read(device);
+        let path = self.dir.join(format!("{name}.png"));
+        write_capture(&path, size, &pixels, CaptureContent::Drawn, || {
+            format!("{:?}", self.gpu.adapter.get_info())
+        });
+        pixels
+    }
+
     /// Used directly by tests that need a fresh painter for each runtime's atlas.
     pub(super) fn capture(
         gpu: &rune::render::Gpu,

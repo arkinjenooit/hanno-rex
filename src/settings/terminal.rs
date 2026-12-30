@@ -35,6 +35,45 @@ impl CursorStyle {
     }
 }
 
+/// The trail the cursor of the pane with the keyboard leaves when it moves. A value this
+/// version doesn't know reads as Off.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CursorShader {
+    /// The cursor's own colour.
+    Smear,
+    Blaze,
+    Frozen,
+    #[default]
+    #[serde(other)]
+    Off,
+}
+impl CursorShader {
+    /// In the order the control lists them.
+    pub const ALL: [CursorShader; 4] = [
+        CursorShader::Off,
+        CursorShader::Smear,
+        CursorShader::Blaze,
+        CursorShader::Frozen,
+    ];
+    pub fn name(self) -> &'static str {
+        match self {
+            CursorShader::Off => "Off",
+            CursorShader::Smear => "Smear",
+            CursorShader::Blaze => "Blaze",
+            CursorShader::Frozen => "Frozen",
+        }
+    }
+}
+
+/// A bar's width and an underline's height in points, and the least and most it can be.
+pub const CURSOR_THICKNESS: u32 = 2;
+pub const CURSOR_THICKNESS_RANGE: (u32, u32) = (1, 10);
+
+fn is_default_thickness(points: &u32) -> bool {
+    *points == CURSOR_THICKNESS
+}
+
 /// How fast the cursor of the pane with the keyboard blinks. Off, the default, draws it
 /// steadily. A value this version doesn't know reads as Off.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -338,6 +377,13 @@ pub struct TerminalConfig {
     /// The cursor glides to its new cell instead of appearing there (Smooth movement).
     #[serde(skip_serializing_if = "is_default")]
     pub cursor_glide: bool,
+    /// A bar's width and an underline's height, in points (Adjust thickness).
+    #[serde(skip_serializing_if = "is_default_thickness")]
+    pub cursor_thickness: u32,
+    #[serde(skip_serializing_if = "is_default")]
+    pub cursor_rounded: bool,
+    #[serde(skip_serializing_if = "is_default")]
+    pub cursor_shader: CursorShader,
     /// Show the keys pressed so far of a multi-key shortcut in the toolbar.
     pub key_sequence_hints: bool,
     #[serde(skip_serializing_if = "is_default")]
@@ -432,6 +478,12 @@ impl TerminalConfig {
         }
     }
 
+    /// [`Self::cursor_thickness`], sanitized.
+    pub fn cursor_thickness(&self) -> u32 {
+        let (least, most) = CURSOR_THICKNESS_RANGE;
+        self.cursor_thickness.clamp(least, most)
+    }
+
     /// The terminal wheel and touchpad scroll speed multiplier, sanitized.
     pub fn scroll_multiplier(&self) -> f32 {
         normalize_scroll_multiplier(self.scroll_multiplier)
@@ -459,6 +511,9 @@ impl Default for TerminalConfig {
             cursor_blink: CursorBlink::default(),
             cursor_blink_ms: CursorBlink::NORMAL_MS,
             cursor_glide: false,
+            cursor_thickness: CURSOR_THICKNESS,
+            cursor_rounded: false,
+            cursor_shader: CursorShader::default(),
             key_sequence_hints: true,
             option_key: OptionKey::default(),
             local_echo: LocalEcho::default(),
@@ -566,6 +621,9 @@ mod tests {
                     cursor_blink: CursorBlink::Custom,
                     cursor_blink_ms: 1500,
                     cursor_glide: true,
+                    cursor_thickness: 5,
+                    cursor_rounded: true,
+                    cursor_shader: CursorShader::Frozen,
                     key_sequence_hints: false,
                     option_key: OptionKey::Alt,
                     local_echo: LocalEcho::Adaptive,
@@ -808,6 +866,24 @@ mod tests {
             let saved = serde_json::to_value(&terminal).unwrap();
             assert_eq!(saved["cursor_blink_ms"], ms);
         }
+    }
+
+    #[test]
+    fn cursor_looks_are_saved_only_when_chosen_and_read_leniently() {
+        let mut settings: Settings = serde_json::from_str(
+            r#"{"terminal": {"cursor_shader": "plasma", "cursor_thickness": 400}}"#,
+        )
+        .unwrap();
+        assert_eq!(settings.terminal.cursor_shader, CursorShader::Off);
+        assert_eq!(settings.terminal.cursor_thickness(), 10);
+        settings.terminal = TerminalConfig::default();
+        let saved = serde_json::to_value(&settings).unwrap();
+        for key in ["cursor_shader", "cursor_thickness", "cursor_rounded"] {
+            assert!(saved["terminal"].get(key).is_none(), "{key}");
+        }
+        settings.terminal.cursor_shader = CursorShader::Frozen;
+        let saved = serde_json::to_value(&settings).unwrap();
+        assert_eq!(saved["terminal"]["cursor_shader"], "frozen");
     }
 
     #[test]

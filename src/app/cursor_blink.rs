@@ -97,7 +97,7 @@ impl Workspace {
     }
 
     /// Whether Settings → Terminal is mounted, under a list or form of its own included.
-    fn terminal_page_mounted(&self) -> bool {
+    pub(super) fn terminal_page_mounted(&self) -> bool {
         self.settings_page() == SettingsSection::Terminal
             && self.panel.as_ref().is_some_and(|panel| {
                 matches!(panel.kind, PanelKind::Settings)

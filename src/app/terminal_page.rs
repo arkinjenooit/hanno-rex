@@ -2,23 +2,24 @@
 use super::widgets::Pill;
 use super::{
     appearance::TerminalSlot,
+    cursor_glide::DEMO,
     panel::Intent,
     settings_kit::{
         ChipTone, button, card, disclosure, footnote, page, preview_well, row_frame, section,
         select_row, setting, setting_wide, state_chip, stepper, value_popup,
     },
     term::{
-        self,
+        self, CursorForm,
         preview::{Run, Sample, plain},
     },
     theme::*,
     workspace::Workspace,
 };
 use rex_rune::settings::terminal::{
-    ClipboardReadAccess, CursorBlink, CursorStyle, LocalEcho, NewTabCwd, OptionKey, SelectionColor,
-    TerminalConfig, sanitize_new_tab_cwd,
+    CURSOR_THICKNESS_RANGE, ClipboardReadAccess, CursorBlink, CursorShader, CursorStyle, LocalEcho,
+    NewTabCwd, OptionKey, SelectionColor, TerminalConfig, sanitize_new_tab_cwd,
 };
-use rune::{El, KeyEvent, TextEdit, TextStyle, Tx, col, row, text};
+use rune::{El, KeyEvent, TextEdit, TextStyle, Tx, col, el, row, text};
 
 pub(super) const PRIMARY_SELECTION: &str = "Primary selection";
 pub(super) const SHIFT_MIDDLE_CLICK: &str = "Shift+middle-click paste";
@@ -76,6 +77,17 @@ pub(super) fn preview(
     inks: &Inks,
     sample: &Sample<'_>,
 ) -> El {
+    preview_with(s, key, label, inks, sample, |grid| grid)
+}
+
+fn preview_with(
+    s: &Workspace,
+    key: &str,
+    label: &str,
+    inks: &Inks,
+    sample: &Sample<'_>,
+    wrap: impl FnOnce(El) -> El,
+) -> El {
     let m = s.metrics();
     let (_, height) = term::preview::size(sample, &m);
     preview_well(
@@ -83,7 +95,12 @@ pub(super) fn preview(
         label,
         inks.colors.background,
         height,
-        term::preview::sample(&format!("{key}-sample"), sample, &m, &inks.colors),
+        wrap(term::preview::sample(
+            &format!("{key}-sample"),
+            sample,
+            &m,
+            &inks.colors,
+        )),
     )
 }
 
@@ -122,10 +139,79 @@ pub(super) fn typography_sample(inks: &Inks) -> Sample<'static> {
     ])
 }
 
+fn thickness(config: &TerminalConfig) -> El {
+    let (least, most) = CURSOR_THICKNESS_RANGE;
+    let points = config.cursor_thickness();
+    let value = format!("{points} pt");
+    setting(
+        "Adjust thickness",
+        "The bar and underline cursors.",
+        row()
+            .gap(12.)
+            .center_y()
+            .child(
+                rune_kit::Slider::new("cursor-thickness", points as f32)
+                    .range(least as f32..=most as f32)
+                    .step(1.)
+                    .label("Cursor thickness")
+                    .hide_label()
+                    .value_text(value.clone())
+                    .width(140.)
+                    .on_change(|s: &mut Workspace, value, done| {
+                        s.settings.terminal.cursor_thickness = value.round() as u32;
+                        if done {
+                            s.save();
+                        }
+                    })
+                    .build(palette().kit()),
+            )
+            .child(
+                row()
+                    .w(36.)
+                    .justify_end()
+                    .child(text(value).font(medium(13.)).color(rgb(ink()))),
+            ),
+    )
+}
+
+/// A few words to click in, where the chosen Cursor shader can be seen.
+fn trails(s: &Workspace, inks: &Inks) -> El {
+    let config = &s.settings.terminal;
+    let demo = &s.cursor_demo;
+    let mut sample = inks.sample(vec![
+        vec![plain(DEMO[0]).color(inks.branch).bold()],
+        vec![plain(DEMO[1])],
+    ]);
+    let (col, line) = demo.cell();
+    sample.cursor = Some(((col.into(), line.into()), config.cursor_style.shape()));
+    sample.form = CursorForm::of(config);
+    sample.glide = Some(demo.drawn());
+    sample.trail = demo.trail(config.cursor_shader);
+    let key = "cursor-trails";
+    let label = "Cursor trail preview: click to move the cursor.";
+    // The grid is under the pointer everywhere in the well, so a click is in its cells.
+    preview_with(s, key, label, inks, &sample, |grid| {
+        el().w_full()
+            .h_full()
+            .child(grid)
+            .on_drag(|s: &mut Workspace, drag: &mut rune::Drag, _| {
+                if drag.phase == rune::Phase::Down {
+                    let (cw, ch) = s.metrics().cell;
+                    let last = |size: f32, cell: f32| (size / cell).floor().max(1.) - 1.;
+                    s.cursor_demo.at = Some((
+                        (drag.x / cw).floor().clamp(0., last(drag.w, cw)) as u16,
+                        (drag.y / ch).floor().clamp(0., last(drag.h, ch)) as u16,
+                    ));
+                }
+            })
+    })
+}
+
 fn cursor(s: &Workspace, inks: &Inks) -> El {
     let config = &s.settings.terminal;
     let mut sample = inks.sample(vec![vec![plain("~/rex ").color(inks.path), plain("$ ")]]);
     sample.cursor = Some(((8, 0), config.cursor_style.shape()));
+    sample.form = CursorForm::of(config);
     sample.blink_off = s.cursor_blink.hides_preview();
     let custom = (config.cursor_blink == CursorBlink::Custom).then(|| {
         let (least, most) = CursorBlink::CUSTOM_MS;
@@ -208,6 +294,19 @@ fn cursor(s: &Workspace, inks: &Inks) -> El {
                 ]
                 .into_iter()
                 .chain(custom)
+                .chain([
+                    thickness(config),
+                    setting(
+                        "Rounded cursor corners",
+                        "",
+                        toggle(
+                            "cursor-rounded",
+                            "Rounded cursor corners",
+                            config.cursor_rounded,
+                            |c| &mut c.cursor_rounded,
+                        ),
+                    ),
+                ])
                 .chain([setting(
                     "Smooth movement",
                     "The cursor of the pane you type in glides to its new place.",
@@ -217,12 +316,28 @@ fn cursor(s: &Workspace, inks: &Inks) -> El {
                         config.cursor_glide,
                         |c| &mut c.cursor_glide,
                     ),
-                )]),
+                )])
+                .chain([select_row(
+                    "cursor-shader",
+                    "Cursor shader",
+                    "A trail behind the cursor of the pane you type in.",
+                    &CursorShader::ALL.map(CursorShader::name),
+                    CursorShader::ALL
+                        .iter()
+                        .position(|shader| *shader == config.cursor_shader)
+                        .unwrap_or_default(),
+                    |s, i, _| {
+                        s.settings.terminal.cursor_shader =
+                            CursorShader::ALL[i.min(CursorShader::ALL.len() - 1)];
+                        s.save();
+                    },
+                )])
+                .chain((config.cursor_shader != CursorShader::Off).then(|| trails(s, inks))),
             ),
             footnote(
                 "A program that asks for a steady cursor keeps it unless Force style is on. A \
-                 pane without the keyboard shows a hollow block, which never blinks or glides. \
-                 Nothing blinks or glides while the system asks for reduced motion.",
+                 pane without the keyboard shows a hollow block, which never blinks, glides or leaves \
+                 a trail. Nothing blinks or moves while the system asks for reduced motion.",
             ),
         ],
     )

@@ -71,7 +71,7 @@ client, launcher and icons, never the `rex` server.
 - **Terminal emulation.** Ghostty decoding, snapshot restore, physical-layout
   keys, dead keys and IME, bracketed paste, mouse reporting, scrollback,
   cursor/underline/overline styles, an optional cursor blink and smooth cursor
-  movement (both off by default),
+  movement or trail (all off by default),
   device-pixel box drawing, static Kitty graphics and synchronized output.
 - **Search, prompts and links.** `Ctrl Shift F` searches screen and scrollback;
   `Ctrl Shift Up/Down` moves between shell prompt marks without sending input.
